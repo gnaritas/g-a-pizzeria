@@ -56,7 +56,9 @@ const server = http.createServer((req, res) => {
     const slug = process.env.SITE_SLUG || 'g-a-pizzeria';
     const who = q.split('&').map((s) => s.split('=')).filter((kv) => kv[0] === 's').map((kv) => kv[1])[0];
     const src = who && /^[a-z0-9-]{1,40}$/.test(who) ? who : slug;
-    console.log('OPEN ' + src + ' @' + (process.env.TZ || '?') + ' ' + new Date().toISOString());
+    // canonical OPEN JSON line = funnel_aggregate format; token param t= (s= kept for legacy links) (t_cad1f16e 2026-11-28)
+    const tq = new URLSearchParams(q);
+    console.log("OPEN " + SITE + " " + JSON.stringify({ t: (tq.get('t') || tq.get('s') || '').slice(0, 120), ua: (req.headers["user-agent"] || "").slice(0, 60), ts: new Date().toISOString() }));
     res.writeHead(200, {
       'Content-Type': 'image/gif',
       'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -65,6 +67,11 @@ const server = http.createServer((req, res) => {
     return res.end(PIXEL);
   }
 
+  // canonical CLICK line: funnel_aggregate parses CLICK <label> {json}; c = utm_content (t_cad1f16e 2026-11-28)
+  if ((req.url || "").indexOf("utm_") !== -1 && (req.method === "GET" || req.method === "HEAD")) {
+    const cq = new URLSearchParams((req.url || '').split('?')[1] || '');
+    console.log("CLICK " + SITE + " " + JSON.stringify({ c: (cq.get("utm_content") || "").slice(0, 120), path: p.slice(0, 100), ua: (req.headers["user-agent"] || "").slice(0, 60), ts: new Date().toISOString() }));
+  }
   if (p === '/contact' && req.method === 'POST') {
     readBody(req, (err, body) => {
       if (err) return serve(res, 400, 'bad request', 'text/plain');
